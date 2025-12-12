@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id        Int        @id @default(autoincrement())
+  email     String     @unique
+  name      String
+  password  String
+  createdAt DateTime   @default(now())
+  chantiers Chantier[]
+}
+
+model Chantier {
+  id                    Int                    @id @default(autoincrement())
+  nom                   String
+  description           String?
+  status                String                 @default("active")
+  adresse               String?
+  dateDebut             DateTime?
+  dateFin               DateTime?
+  client                String?
+  avancement            Int                    @default(0)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  userId                Int
+  user                  User                   @relation(fields: [userId], references: [id])
+  equipements           Equipement[]
+  documents             Document[]
+  etapes                Etape[]
+  // affectations       Affectation[]          // ← SUPPRIMÉ
+  equipes               Equipe[]
+  historiqueEquipements HistoriqueEquipement[]
+  commentaires          Commentaire[]
+}
+
+model Etape {
+  id         Int       @id @default(autoincrement())
+  nom        String
+  statut     String    @default("non-commencee")
+  ordre      Int
+  dateDebut  DateTime?
+  dateFin    DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  chantierId Int
+  chantier   Chantier  @relation(fields: [chantierId], references: [id], onDelete: Cascade)
+
+  @@unique([chantierId, ordre])
+}
+
+model Equipement {
+  id                      Int      @id @default(autoincrement())
+  nom                     String
+  type                    String // Outillage, Engin de levage, Véhicule, Matériel électrique
+  numeroSerie             String   @unique
+  etat                    String   @default("fonctionnel") // fonctionnel, a-reparer, en-maintenance, hors-service
+  description             String?
+  dateDerniereMaintenance DateTime @default(now())
+  prochaineMaintenance    DateTime
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  // Relations
+  chantierId Int?
+  chantier   Chantier?              @relation(fields: [chantierId], references: [id], onDelete: SetNull)
+  historique HistoriqueEquipement[]
+}
+
+model HistoriqueEquipement {
+  id          Int      @id @default(autoincrement())
+  date        DateTime @default(now())
+  type        String // affectation, maintenance, reparation
+  description String
+  createdAt   DateTime @default(now())
+
+  // Relations
+  equipementId Int
+  equipement   Equipement @relation(fields: [equipementId], references: [id], onDelete: Cascade)
+
+  chantierId Int?
+  chantier   Chantier? @relation(fields: [chantierId], references: [id], onDelete: SetNull)
+}
+
+model Document {
+  id         Int      @id @default(autoincrement())
+  nom        String
+  type       String
+  url        String
+  taille     Int?
+  createdAt  DateTime @default(now())
+  chantierId Int
+  chantier   Chantier @relation(fields: [chantierId], references: [id], onDelete: Cascade)
+}
+
+model Technicien {
+  id             Int      @id @default(autoincrement())
+  nom            String
+  prenom         String
+  specialite     String
+  statut         String   @default("disponible") // "disponible", "occupe", "conge"
+  chantierActuel String?
+  heures         Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  // affectations Affectation[]  // ← SUPPRIMÉ
+  equipeChef   Equipe[]       @relation("ChefEquipe") // Équipes où il est chef
+}
+
+// model Affectation {  // ← MODÈLE ENTIÈREMENT SUPPRIMÉ
+//   id           Int        @id @default(autoincrement())
+//   dateDebut    DateTime
+//   dateFin      DateTime?
+//   heures       Int        @default(0)
+//   createdAt    DateTime   @default(now())
+//   updatedAt    DateTime   @updatedAt
+//   chantierId   Int
+//   chantier     Chantier   @relation(fields: [chantierId], references: [id], onDelete: Cascade)
+//   technicienId Int
+//   technicien   Technicien @relation(fields: [technicienId], references: [id])
+//
+//   @@unique([chantierId, technicienId, dateDebut])
+// }
+
+model Equipe {
+  id            Int      @id @default(autoincrement())
+  nom           String
+  specialite    String
+  statut        String   @default("active") // "active", "terminé", "inactif"
+  nombreMembres Int      @default(1)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  chantierId Int?
+  chantier   Chantier? @relation(fields: [chantierId], references: [id])
+
+  chefEquipeId Int?
+  chefEquipe   Technicien? @relation("ChefEquipe", fields: [chefEquipeId], references: [id])
+}
+
+model Specialite {
+  id      Int    @id @default(autoincrement())
+  nom     String @unique
+  couleur String @default("#3B82F6")
+}
+
+model Commentaire {
+  id         Int      @id @default(autoincrement())
+  message    String
+  auteur     String
+  createdAt  DateTime @default(now())
+  chantierId Int
+  chantier   Chantier @relation(fields: [chantierId], references: [id], onDelete: Cascade)
+}
